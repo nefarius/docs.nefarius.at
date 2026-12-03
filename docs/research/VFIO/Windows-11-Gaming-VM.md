@@ -9,7 +9,7 @@ QEMU | 8.2.2
 libvirt | 10.0.0
 Guest OS | Windows 11 25H2 (build 26200)
 
-Related: [Looking Glass B7 with IVSHMEM](./Looking-Glass-B7.md), [Guest CPU topology vs pin map](./Guest-CPU-topology-vs-pin-map.md), [CPU governor for pinned KVM vCPUs](./CPU-governor-for-pinned-vCPUs.md), [Host CPU affinity for pinned VMs](./Host-CPU-affinity-for-pinned-VMs.md), [Raw virtio-blk boot disk](./Raw-virtio-blk-boot-disk.md), [Debugging Windows 11 guest stalls](./Windows-11-guest-stalls.md).
+Related: [Looking Glass B7 with IVSHMEM](./Looking-Glass-B7.md), [RTX 2080 SUPER passthrough baseline](./RTX-2080-SUPER-passthrough-baseline.md), [Guest CPU topology vs pin map](./Guest-CPU-topology-vs-pin-map.md), [CPU governor for pinned KVM vCPUs](./CPU-governor-for-pinned-vCPUs.md), [Host CPU affinity for pinned VMs](./Host-CPU-affinity-for-pinned-VMs.md), [Raw virtio-blk boot disk](./Raw-virtio-blk-boot-disk.md), [Debugging Windows 11 guest stalls](./Windows-11-guest-stalls.md).
 
 ## Hardware
 
