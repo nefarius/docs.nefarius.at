@@ -16,6 +16,7 @@ This is a general-purpose section where mixed content ends up that doesn't reall
 ## Virtual machines (VFIO)
 
 - [Windows 11 Gaming VM with GPU pass-thru](VFIO/Windows-11-Gaming-VM.md) — Pass an NVIDIA GeForce RTX 2080 SUPER through to a Windows 11 gaming guest, with an AMD Radeon RX 6900 XT driving the Linux host display.
+- [RTX 2080 SUPER passthrough baseline](VFIO/RTX-2080-SUPER-passthrough-baseline.md) — Point-in-time host and domain record of the 2080 SUPER passthrough before a 3090 swap.
 - [Looking Glass B7 with IVSHMEM](VFIO/Looking-Glass-B7.md) — Show the passed-through guest framebuffer on the Linux desktop through Looking Glass, IVSHMEM sizing, and the Mesa 25 EGL FSR1 shader fix.
 - [Guest CPU topology vs pin map](VFIO/Guest-CPU-topology-vs-pin-map.md) — Keep the guest CPU topology aligned with the host pin map so Windows does not invent SMT siblings.
 - [CPU governor for pinned KVM vCPUs](VFIO/CPU-governor-for-pinned-vCPUs.md) — Hold the performance governor on the host CPUs reserved for pinned guest threads.
