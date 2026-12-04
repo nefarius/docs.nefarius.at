@@ -123,7 +123,7 @@ Memory Temp | **60.0°C** | Heatsink itself stayed cool — heat was not leaving
 
 ![GPU-Z sensors at 220 W power cap showing 89 C core, 103.5 C Hot Spot, 60 C memory, 990 MHz clock, and 12.1 to 12.2 V across all three 8-pin rails](../images/rtx-3090-thermals/gpuz-220w-hotspot-103c.jpg)
 
-This ruled out the RM850, the pigtailed cabling, VFIO, and case airflow as the cause of the crashes. At full 370 W stock power, the die spiked straight past the **98°C core / ~110°C Hot Spot** hardware thermal trip within seconds and dropped off PCIe.
+The 220 W capture supports a die-to-coldplate thermal-interface failure. Steady 12.1–12.2 V at the cap does not exclude a transient PSU or cable fault at the stock 370 W load. At full 370 W stock power, the die spiked straight past the **98°C core / ~110°C Hot Spot** hardware thermal trip within seconds and dropped off PCIe.
 
 ## 6. Teardown and repaste
 
@@ -179,6 +179,6 @@ Initial run (baked paste, stock Auto) | **3,354** | ~25 FPS | 92.0°C | Die ther
 ## Diagnostic takeaways
 
 - **Don't blame VFIO or PCIe x8 before checking thermals and clocks.** A card hitting normal Max FPS at the start of a benchmark and collapsing on Min/Avg while near 90°C is thermal-throttling, not bandwidth-starved.
-- **`nvidia-smi -pl <low-watts>` + GPU-Z "Log to file" cleanly separates PSU droop from bad paste.** High Hot Spot + cool Memory + steady 12.1–12.2 V rails at low wattage means heat is failing to cross from the silicon die into the coldplate.
+- **`nvidia-smi -pl <low-watts>` + GPU-Z "Log to file" supports a thermal-interface diagnosis when Hot Spot is high, Memory is cool, and the 12 V rails stay at 12.1–12.2 V under the cap.** Steady voltage at 220 W does not rule out a transient PSU or cable fault at the stock 370 W load.
 - **A GPU that drops to `0xFFFF` / `header type 127` with zero AER errors while the guest stays pingable** is almost always a GPU hardware reset/thermal trip or rail brownout, and on GA102 typically requires a full host power-off rather than a PCIe Secondary Bus Reset.
 - **Always inspect paste imprint before swapping thermal pads** on a used card — especially Palit GameRock models with non-standard pad thicknesses.
