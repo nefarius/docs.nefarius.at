@@ -72,4 +72,8 @@ Host function | Guest PCI address
 
 ## After the card swap
 
-If the 3090 stays behind `0000:00:03.2`, the `0d:00.*` addresses in both domain XMLs can stay. Read the new IDs with `lspci -nnk -s 0d:00` before editing GRUB. Put them in a real `vfio_pci.ids=` parameter, keep `video=efifb:off video=vesafb:off video=simplefb:off`, and update both domains together if the BDF does move. Leave the RX 6900 XT on `amdgpu`.
+Read the replacement card with `lspci -nnk` first (PCI IDs, function list, and BDF) before editing either domain XML or GRUB. Keep only the functions that card actually exposes in both domains.
+
+If it stays behind `0000:00:03.2` at `0d:00.*`, those addresses can stay for the functions that still exist. If the BDF moves, update both domains together.
+
+Put the new IDs in a real `vfio_pci.ids=` parameter and keep `video=efifb:off video=vesafb:off video=simplefb:off`. Then run `sudo update-grub`, reboot, and confirm `/proc/cmdline` contains the new ids. Leave the RX 6900 XT on `amdgpu`.
