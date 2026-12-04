@@ -85,7 +85,7 @@ vfio-pci 0000:0c:00.0: timed out waiting for pending transaction; performing fun
 Host PCI state while wedged:
 
 - Both `0000:0c:00.0` (VGA) and `0000:0c:00.1` (audio) returned all `0xFF` in `/sys/bus/pci/devices/0000:0c:00.*/config` (`vendor=0xffff`, header type `0x7f` / `127`), `current_link_speed=Unknown`, and `current_link_width=63`.
-- Parent root port `0000:00:03.2` logged `<MAbort+` with **zero** AER errors (ruling out PCIe link noise).
+- Parent root port `0000:00:03.2` logged `<MAbort+` with **zero** AER errors observed. That alone does not rule out PCIe link noise, because errors may not be reported or captured.
 - The card's fan MCU defaulted to fail-safe **100% PWM**.
 - Starting the VM again failed immediately in libvirt:
 
