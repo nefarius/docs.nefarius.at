@@ -23,6 +23,7 @@ This is a general-purpose section where mixed content ends up that doesn't reall
 - [Host CPU affinity for pinned VMs](VFIO/Host-CPU-affinity-for-pinned-VMs.md) — Keep the desktop and host services off the CPUs reserved for pinned vCPU threads.
 - [Raw virtio-blk boot disk](VFIO/Raw-virtio-blk-boot-disk.md) — Boot the Windows guest from virtio-blk instead of an emulated SATA qcow2 disk.
 - [Debugging Windows 11 guest stalls that look like slow disk I/O](VFIO/Windows-11-guest-stalls.md) — Isolate wedged VirtIO-FS/WinFsp mounts, stale IPv6 DNS, leftover Defender filters, and Windows 11 24H2/25H2 Smart App Control MSI stalls.
+- [Debugging RTX 3090 VFIO throttling, PCIe drops, and repaste](VFIO/RTX-3090-passthrough-thermals-and-repaste.md) — Trace Superposition 3,354 throttling and `header type 127` PCIe bus drops on a passed-through Palit RTX 3090 GameRock to baked die paste, raising the score to 12,107.
 
 ## Windows development
 
