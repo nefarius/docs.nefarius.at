@@ -66,6 +66,8 @@ When set to `1`, Cursor skips spawning all background self-hosted workers on sta
     launchctl setenv MOLTEN_GLASS_NO_WORKER 1
     ```
 
+    `launchctl setenv` applies only to the current login session and does not survive a logout or reboot. Re-run the command after signing back in, or configure a `LaunchAgent` to run it at login.
+
 === "Linux"
 
     Export `MOLTEN_GLASS_NO_WORKER=1` in your desktop session environment (for example `~/.config/environment.d/cursor.conf` or your login profile):
@@ -73,6 +75,8 @@ When set to `1`, Cursor skips spawning all background self-hosted workers on sta
     ```ini
     MOLTEN_GLASS_NO_WORKER=1
     ```
+
+    Log out and back in (or reboot) before relaunching Cursor so the new desktop session loads the variable.
 
 After setting the variable, **fully quit Cursor** (verify no `Cursor.exe` processes remain) and **relaunch it from the Start Menu or desktop launcher** rather than an already-open terminal holding the old environment.
 
@@ -92,7 +96,7 @@ Even with background workers disabled, avoiding `cmd.exe`, `npx -y`, and npm shi
 - **Install `npx`-launched servers globally** (for example `npm install -g rea-agents@6.8.0`) and invoke `node.exe` directly against the package's entry script instead of `cmd.exe /d /c npx -y ...`. That removes the persistent ~72 MB `npx-cli.js` process and two `cmd.exe` wrappers per instance.
 - **Invoke bundled-runtime servers directly** where applicable. For `@colbymchenry/codegraph`, pointing directly at the platform package's bundled `node.exe` with `--liftoff-only --disable-warning=ExperimentalWarning` bypasses both `cmd.exe` and the ~37 MB `npm-shim.js` process.
 
-Example `~/.cursor/mcp.json` using direct `node.exe` invocations on Windows:
+Example `~/.cursor/mcp.json` using direct `node.exe` invocations on Windows (for `codegraph`, either pass a fixed project path globally as shown below, or define the server in each project's `.cursor/mcp.json` so `${workspaceFolder}` resolves to that project root):
 
 ```json
 {
@@ -107,7 +111,7 @@ Example `~/.cursor/mcp.json` using direct `node.exe` invocations on Windows:
         "serve",
         "--mcp",
         "--path",
-        "${workspaceFolder}"
+        "D:\\path\\to\\project"
       ]
     },
     "rea": {
