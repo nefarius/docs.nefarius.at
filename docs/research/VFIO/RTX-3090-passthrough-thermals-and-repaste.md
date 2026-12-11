@@ -21,6 +21,8 @@ Guest OS | Windows 11 25H2 (build 26200), NVIDIA driver `621.47` (`32.0.16.2147`
 
 Related: [Windows 11 Gaming VM with GPU pass-thru](./Windows-11-Gaming-VM.md), [Looking Glass B7 with IVSHMEM](./Looking-Glass-B7.md).
 
+Follow-up: [RTX 3090 VFIO airflow tests and CoolerControl fan curves](RTX-3090-passthrough-airflow-and-fan-curves.md).
+
 ## 1. Initial symptom: 3,354 in Superposition 1080p Extreme
 
 After swapping the RTX 2080 SUPER for the Palit RTX 3090 GameRock and updating VFIO IDs (`10de:2204,10de:1aef`), the Windows 11 gaming guest booted cleanly over Looking Glass, but **Unigine Superposition 1080p Extreme** scored only **3,354** — roughly a quarter of a healthy bare-metal RTX 3090 (~11,900–12,700).
@@ -37,7 +39,7 @@ Physical inspection showed two compounding airflow constraints inside the dual-G
 
 ![Dual-GPU layout showing the Radeon RX 6900 XT directly above the Palit RTX 3090 GameRock and its three 8-pin connectors](../images/rtx-3090-thermals/dual-gpu-layout.jpg)
 
-To keep air moving between the two cards at idle, a small systemd service (`/etc/systemd/system/amdgpu-fan-floor.service`) runs `/usr/local/sbin/amdgpu-fan-floor` on the Linux host, holding the RX 6900 XT (`1002:73bf`) at a quiet idle PWM floor (`FLOOR_PWM=110`, ~1,200 RPM) while still ramping smoothly with edge, junction, and memory temperatures and restoring automatic control (`pwm1_enable=2`) on exit:
+To keep air moving between the two cards at idle, a small systemd service (`/etc/systemd/system/amdgpu-fan-floor.service`) originally ran `/usr/local/sbin/amdgpu-fan-floor` on the Linux host, holding the RX 6900 XT (`1002:73bf`) at a quiet idle PWM floor (`FLOOR_PWM=110`, ~1,200 RPM) while still ramping smoothly with edge, junction, and memory temperatures and restoring automatic control (`pwm1_enable=2`) on exit:
 
 ```ini
 # /etc/amdgpu-fan-floor.conf
