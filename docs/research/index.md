@@ -24,6 +24,7 @@ This is a general-purpose section where mixed content ends up that doesn't reall
 - [Raw virtio-blk boot disk](VFIO/Raw-virtio-blk-boot-disk.md) — Boot the Windows guest from virtio-blk instead of an emulated SATA qcow2 disk.
 - [Debugging Windows 11 guest stalls that look like slow disk I/O](VFIO/Windows-11-guest-stalls.md) — Isolate wedged VirtIO-FS/WinFsp mounts, stale IPv6 DNS, leftover Defender filters, and Windows 11 24H2/25H2 Smart App Control MSI stalls.
 - [Debugging RTX 3090 VFIO throttling, PCIe drops, and repaste](VFIO/RTX-3090-passthrough-thermals-and-repaste.md) — Trace Superposition 3,354 throttling and `header type 127` PCIe bus drops on a passed-through Palit RTX 3090 GameRock to baked die paste, raising the score to 12,107.
+- [RTX 3090 VFIO airflow tests and CoolerControl fan curves](VFIO/RTX-3090-passthrough-airflow-and-fan-curves.md) — Compare case panels, intake filtering, and host fan speeds, then use guest GPU telemetry to drive modest Linux fan curves.
 
 ## Developer tools
 
