@@ -60,31 +60,33 @@ Ruled-out subsystems at baseline:
 
 ### 1. 8c/16t domain XML with 4+4 CCX-aligned pinning
 
-Updated `win11-gs-gaming-vm` via `virsh -c qemu:///system define` to expose all 8 physical cores / 16 threads, placing **Guest L3 #0 (`vCPU 0–7`) on Host CCX 1 (`4-7,12-15`)** away from QEMU's emulator and IO threads, and **Guest L3 #1 (`vCPU 8–15`) on Host CCX 0 (`0-3,8-11`)**. `<memory>` stayed at `25165824 KiB` (`24 GiB`) to match the kernel's `hugepages=12288`.
+Updated `win11-gs-gaming-vm` via `virsh -c qemu:///system define` to expose all 8 physical cores / 16 threads in a symmetric 4+4 CCX layout. Based on each core's ACPI CPPC `highest_perf` rank (see [Host boost clocks and CPPC core ranking](#host-boost-clocks-and-cppc-core-ranking)), **Guest L3 #0 (`vCPU 0–7`) is pinned to Host CCX 0 (`0-3,8-11`)** — putting both 4.4 GHz preferred cores (`cpu0`/`cpu3`, `highest_perf=196`) at Guest Cores 0–1 — while **Guest L3 #1 (`vCPU 8–15`)**, QEMU's emulator, and both IOThreads sit on **Host CCX 1 (`4-7,12-15`)**. `<memory>` stayed at `25165824 KiB` (`24 GiB`) to match the kernel's `hugepages=12288`.
 
 ```xml
   <vcpu placement='static'>16</vcpu>
   <iothreads>2</iothreads>
   <cputune>
-    <vcpupin vcpu='0' cpuset='4'/>
-    <vcpupin vcpu='1' cpuset='12'/>
-    <vcpupin vcpu='2' cpuset='5'/>
-    <vcpupin vcpu='3' cpuset='13'/>
-    <vcpupin vcpu='4' cpuset='6'/>
-    <vcpupin vcpu='5' cpuset='14'/>
-    <vcpupin vcpu='6' cpuset='7'/>
-    <vcpupin vcpu='7' cpuset='15'/>
-    <vcpupin vcpu='8' cpuset='0'/>
-    <vcpupin vcpu='9' cpuset='8'/>
-    <vcpupin vcpu='10' cpuset='1'/>
-    <vcpupin vcpu='11' cpuset='9'/>
-    <vcpupin vcpu='12' cpuset='2'/>
-    <vcpupin vcpu='13' cpuset='10'/>
-    <vcpupin vcpu='14' cpuset='3'/>
-    <vcpupin vcpu='15' cpuset='11'/>
-    <emulatorpin cpuset='0,8'/>
-    <iothreadpin iothread='1' cpuset='0,8'/>
-    <iothreadpin iothread='2' cpuset='1,9'/>
+    <!-- Guest L3 #0 -> Host CCX 0 (highest_perf: 0=196, 3=196, 1=191, 2=186) -->
+    <vcpupin vcpu='0' cpuset='0'/>
+    <vcpupin vcpu='1' cpuset='8'/>
+    <vcpupin vcpu='2' cpuset='3'/>
+    <vcpupin vcpu='3' cpuset='11'/>
+    <vcpupin vcpu='4' cpuset='1'/>
+    <vcpupin vcpu='5' cpuset='9'/>
+    <vcpupin vcpu='6' cpuset='2'/>
+    <vcpupin vcpu='7' cpuset='10'/>
+    <!-- Guest L3 #1 -> Host CCX 1 (highest_perf: 4=181, 7=176, 5=171, 6=166) -->
+    <vcpupin vcpu='8' cpuset='4'/>
+    <vcpupin vcpu='9' cpuset='12'/>
+    <vcpupin vcpu='10' cpuset='7'/>
+    <vcpupin vcpu='11' cpuset='15'/>
+    <vcpupin vcpu='12' cpuset='5'/>
+    <vcpupin vcpu='13' cpuset='13'/>
+    <vcpupin vcpu='14' cpuset='6'/>
+    <vcpupin vcpu='15' cpuset='14'/>
+    <emulatorpin cpuset='6,14'/>
+    <iothreadpin iothread='1' cpuset='6,14'/>
+    <iothreadpin iothread='2' cpuset='5,13'/>
   </cputune>
 ```
 
@@ -102,8 +104,8 @@ After cold-booting the guest, `GetLogicalProcessorInformationEx` inside Windows 
 
 Because `win11-dev-vm` still uses `8-15`, the static `0-7` / `8-15` baseline was kept untouched and a dynamic hook ([`host/libvirt-hook-qemu`](host/libvirt-hook-qemu)) was installed at `/etc/libvirt/hooks/qemu`:
 
-- **`prepare:begin`**: switches all CPUs (`0-15`) to `performance` and sets runtime `AllowedCPUs=0-3,8-11` on `user.slice` and `system.slice`, keeping **Host CCX 1 (`4-7,12-15`)** free of host userspace while leaving Host CCX 0 for Looking Glass, Xorg, and desktop apps.
-- **`release:end`**: restores the base governor from `/etc/default/cpufrequtils`, re-runs `/usr/local/sbin/set-vm-cpu-governor`, and restores `user.slice`/`system.slice` `AllowedCPUs` from `/etc/default/vm-host-cpus`.
+- **`prepare:begin`**: switches all CPUs (`0-15`) to `performance` and sets runtime `AllowedCPUs=4-7,12-15` on `user.slice` and `system.slice`, keeping **Host CCX 0 (`0-3,8-11`)** clear of host userspace while leaving Host CCX 1 for Looking Glass, Xorg, and desktop apps.
+- **`release:end`**: restores the base governor from `/etc/default/cpufrequtils` (falling back to `powersave` automatically if `amd_pstate=active` is enabled and `ondemand` is not offered), re-runs `/usr/local/sbin/set-vm-cpu-governor`, and restores `user.slice`/`system.slice` `AllowedCPUs` from `/etc/default/vm-host-cpus`.
 
 Install and reload `libvirtd` (restarting `libvirtd` does not interrupt running VMs, and is required so `libvirtd` picks up a newly created hook script):
 

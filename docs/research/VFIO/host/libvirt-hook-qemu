@@ -13,7 +13,7 @@ OP="${2:-}"
 SUBOP="${3:-}"
 
 GAMING_VM="win11-gs-gaming-vm"
-GAMING_HOST_CPUS="0-3,8-11"
+GAMING_HOST_CPUS="4-7,12-15"
 GAMING_GOVERNOR="performance"
 
 if [ -r /etc/default/vm-gaming-hook ]; then
@@ -27,8 +27,28 @@ log() {
 	logger -t libvirt-hook-qemu -- "$*" 2>/dev/null || true
 }
 
+resolve_governor() {
+	want="$1"
+	avail_file="/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors"
+	if [ -r "$avail_file" ]; then
+		avail=" $(cat "$avail_file") "
+		case "$avail" in
+		*" $want "*)
+			printf '%s\n' "$want"
+			return 0
+			;;
+		*" powersave "*)
+			log "governor '$want' unavailable (driver offers:$(cat "$avail_file")); falling back to powersave"
+			printf '%s\n' "powersave"
+			return 0
+			;;
+		esac
+	fi
+	printf '%s\n' "$want"
+}
+
 set_all_governors() {
-	gov_name="$1"
+	gov_name=$(resolve_governor "$1")
 	for gov in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
 		[ -f "$gov" ] || continue
 		printf '%s\n' "$gov_name" > "$gov" 2>/dev/null || log "failed setting $gov=$gov_name"
