@@ -50,29 +50,29 @@ resolve_governor() {
 
 set_all_governors() {
 	gov_name=$(resolve_governor "$1")
-	rc=0
+	gov_rc=0
 	for gov in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
 		[ -f "$gov" ] || continue
 		if ! printf '%s\n' "$gov_name" > "$gov" 2>/dev/null; then
 			log "failed setting $gov=$gov_name"
-			rc=1
+			gov_rc=1
 		fi
 	done
-	return "$rc"
+	return "$gov_rc"
 }
 
 set_host_slices() {
 	cpus="$1"
-	rc=0
+	slice_rc=0
 	if ! systemctl set-property --runtime user.slice "AllowedCPUs=${cpus}" 2>/dev/null; then
 		log "failed setting user.slice AllowedCPUs=${cpus}"
-		rc=1
+		slice_rc=1
 	fi
 	if ! systemctl set-property --runtime system.slice "AllowedCPUs=${cpus}" 2>/dev/null; then
 		log "failed setting system.slice AllowedCPUs=${cpus}"
-		rc=1
+		slice_rc=1
 	fi
-	return "$rc"
+	return "$slice_rc"
 }
 
 case "${OP}:${SUBOP}" in
@@ -95,18 +95,18 @@ release:end)
 	fi
 
 	log "${DOMAIN}: restoring default host profile (base governor=${GOVERNOR}, host slices=${HOST_CPUS})"
-	rc=0
-	set_all_governors "$GOVERNOR" || rc=1
+	restore_rc=0
+	set_all_governors "$GOVERNOR" || restore_rc=1
 	if [ -x /usr/local/sbin/set-vm-cpu-governor ]; then
 		if ! /usr/local/sbin/set-vm-cpu-governor 2>/dev/null; then
 			log "set-vm-cpu-governor failed"
-			rc=1
+			restore_rc=1
 		fi
 	fi
-	set_host_slices "$HOST_CPUS" || rc=1
-	if [ "$rc" -ne 0 ]; then
-		log "${DOMAIN}: incomplete host profile restore; re-run '$0 ${DOMAIN} release end' to reconcile"
-		exit "$rc"
+	set_host_slices "$HOST_CPUS" || restore_rc=1
+	if [ "$restore_rc" -ne 0 ]; then
+		log "${DOMAIN}: incomplete host profile restore; keep ${DOMAIN} stopped and re-run '$0 ${DOMAIN} release end' to reconcile"
+		exit "$restore_rc"
 	fi
 	;;
 esac
