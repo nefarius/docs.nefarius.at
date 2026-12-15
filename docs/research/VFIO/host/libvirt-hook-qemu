@@ -1,0 +1,72 @@
+#!/bin/sh
+# Dynamic host CPU governor and systemd slice affinity hook for win11-gs-gaming-vm.
+# Keeps the default 0-7 / 8-15 host baseline intact when the gaming VM is stopped
+# (so win11-dev-vm stays unaffected).
+#
+# Install:
+#   sudo install -m 0755 libvirt-hook-qemu /etc/libvirt/hooks/qemu
+#   sudo systemctl restart libvirtd
+set -eu
+
+DOMAIN="${1:-}"
+OP="${2:-}"
+SUBOP="${3:-}"
+
+GAMING_VM="win11-gs-gaming-vm"
+GAMING_HOST_CPUS="0-3,8-11"
+GAMING_GOVERNOR="performance"
+
+if [ -r /etc/default/vm-gaming-hook ]; then
+	# shellcheck disable=SC1091
+	. /etc/default/vm-gaming-hook
+fi
+
+[ "$DOMAIN" = "$GAMING_VM" ] || exit 0
+
+log() {
+	logger -t libvirt-hook-qemu -- "$*" 2>/dev/null || true
+}
+
+set_all_governors() {
+	gov_name="$1"
+	for gov in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
+		[ -f "$gov" ] || continue
+		printf '%s\n' "$gov_name" > "$gov" 2>/dev/null || log "failed setting $gov=$gov_name"
+	done
+}
+
+set_host_slices() {
+	cpus="$1"
+	systemctl set-property --runtime user.slice "AllowedCPUs=${cpus}" 2>/dev/null || log "failed setting user.slice AllowedCPUs=${cpus}"
+	systemctl set-property --runtime system.slice "AllowedCPUs=${cpus}" 2>/dev/null || log "failed setting system.slice AllowedCPUs=${cpus}"
+}
+
+case "${OP}:${SUBOP}" in
+prepare:begin)
+	log "${DOMAIN}: applying gaming profile (all CPUs=${GAMING_GOVERNOR}, host slices=${GAMING_HOST_CPUS})"
+	set_all_governors "$GAMING_GOVERNOR"
+	set_host_slices "$GAMING_HOST_CPUS"
+	;;
+release:end)
+	GOVERNOR="ondemand"
+	if [ -r /etc/default/cpufrequtils ]; then
+		# shellcheck disable=SC1091
+		. /etc/default/cpufrequtils
+	fi
+
+	HOST_CPUS="0-7"
+	if [ -r /etc/default/vm-host-cpus ]; then
+		# shellcheck disable=SC1091
+		. /etc/default/vm-host-cpus
+	fi
+
+	log "${DOMAIN}: restoring default host profile (base governor=${GOVERNOR}, host slices=${HOST_CPUS})"
+	set_all_governors "$GOVERNOR"
+	if [ -x /usr/local/sbin/set-vm-cpu-governor ]; then
+		/usr/local/sbin/set-vm-cpu-governor 2>/dev/null || log "set-vm-cpu-governor failed"
+	fi
+	set_host_slices "$HOST_CPUS"
+	;;
+esac
+
+exit 0
