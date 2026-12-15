@@ -63,7 +63,7 @@ The bridge polls once per sample, omits unavailable readings, and retries with b
 
 ## CoolerControl configuration used after testing
 
-The closed case with the filter installed is the practical daily setup. The benchmark results support leaving the case fans and RX near their normal speeds. To experiment with extra airflow when the RTX warms up, I installed two modest Graph Profiles using **NVIDIA GeForce RTX 3090 (Windows VM) → GPU Core** as the source. These control the Linux host's RX fan channel and the three case fans on Chassis Fan 2.
+The closed case with the filter installed is the practical daily setup. The benchmark results support leaving the case fans and RX near their normal speeds. To experiment with extra airflow when the RTX warms up, I installed two modest Graph Profiles, initially using **NVIDIA GeForce RTX 3090 (Windows VM) → GPU Core** as the source. These control the Linux host's RX fan channel and the three case fans on Chassis Fan 2.
 
 | RTX core | RX 6900 XT Fan1 duty | Chassis Fan 2 duty |
 | ---: | ---: | ---: |
@@ -74,4 +74,14 @@ The closed case with the filter installed is the practical daily setup. The benc
 
 CoolerControl interpolates between the curve points. Both curves share a Standard Function named **RTX airflow hysteresis** with a **3°C threshold**, **20 s delay**, **Only Downward** enabled, and a **2 percentage point** minimum change. Threshold Hopping is off. During a short warm-up, both fan channels ramped at load, held speed on cooldown, and returned to their 42% and 50% idle duties. This checked the control loop. The benchmark table records the earlier fixed-duty and firmware-auto runs. [CoolerControl profiles](https://docs.coolercontrol.org/cooling/profiles) · [CoolerControl hysteresis functions](https://docs.coolercontrol.org/cooling/functions)
 
-The old `amdgpu-fan-floor.service` wrote RX PWM every two seconds and overrode CoolerControl's requests. It was disabled at boot after assigning the RX profile, and the unit file was annotated with `# Replaced by CoolerControl RTX airflow profiles.`. These profiles follow guest RTX temperature. For host workloads that heat the RX independently, a separate local RX temperature curve can be combined with the RTX curve using a Maximum Mix Profile. [CoolerControl Mix Profiles](https://docs.coolercontrol.org/cooling/mix-profiles)
+The old `amdgpu-fan-floor.service` wrote RX PWM every two seconds and overrode CoolerControl's requests. It was disabled at boot after assigning the RX profile, and the unit file was annotated with `# Replaced by CoolerControl RTX airflow profiles.`. While guest telemetry is available, both profiles follow the RTX core temperature. For host workloads that heat the RX independently, a separate local RX temperature curve can be combined with the RTX curve using a Maximum Mix Profile. [CoolerControl Mix Profiles](https://docs.coolercontrol.org/cooling/mix-profiles)
+
+## Fan behavior during VM shutdown and startup
+
+With the original **GPU Core** input, shutting down the VM made the input stale and sent both host fan channels to full speed. Both profiles now use the bridge's **Airflow Temperature (VM-aware)** sensor. The curves and hysteresis above stay the same.
+
+While libvirt confirms that the VM is shut off, the sensor reports the highest of four live host readings after offsets. These are CPU `Tctl` − 10°C, RX edge, RX junction − 10°C, and RX memory − 5°C. A live shutdown check showed the RX fans at **42% (1,236 RPM)** and Chassis Fan 2 at **50% (802 RPM)**. Keep using the raw **GPU Core** sensor for charts of the RTX itself.
+
+The first version of the VM-aware sensor still briefly sent both fans to full speed during Windows startup while LibreHardwareMonitor's endpoint was unavailable. Bridge version 0.3.0 adds a **60 s startup grace period** after the bridge observes libvirt change from `shut off` to `running`. During this window, the curves use the same live host readings until the first valid RTX core sample, then switch to the RTX. Configure the window with `vm_fallback.startup_grace_seconds` in the bridge's `config.toml`. A value of 0 disables it.
+
+If the core reading drops out after that first sample, or if it is still missing at the end of the grace period, CoolerControl applies its normal full-speed fail-safe. A failed or unknown libvirt state cancels startup grace, and restarting the bridge while the VM is running grants no new window. The startup and dropout paths were checked with automated tests.
