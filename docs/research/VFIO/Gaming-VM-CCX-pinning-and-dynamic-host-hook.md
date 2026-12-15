@@ -132,37 +132,49 @@ New-CimInstance -ClassName Win32_PageFileSetting -Property @{
 
 ## Before vs. after measurements
 
-Both passes were captured in the same Gothic 1 Remake save after cold-booting the VM into the new configuration.
+All three passes were captured in the same Gothic 1 Remake save after cold-booting the VM:
 
-| Metric | Baseline (6c/12t, inverted CCX, 1.5 GiB pagefile) | After (8c/16t, 4+4 CCX, hook, 8–16 GiB pagefile) |
-| --- | ---: | ---: |
-| DXGI ETW FPS (5 s) | `38.65 FPS` | **`42.79 FPS`** (+10.7%) |
-| Frame time avg / P50 | `25.87 ms` / `25.77 ms` | **`23.37 ms`** / **`22.50 ms`** |
-| Frame time min / P95 / P99 / max | `20.90` / `31.05` / `34.14` / `34.66 ms` | `18.71` / `30.89` / `43.39` / `46.44 ms`\* |
-| `Present()` CPU blocking avg | `0.28 ms` | `0.27 ms` |
-| Total VM CPU avg (peak) | `55–59%` (`71.4%`) | **`45.4–47.2%`** (`61.9%`) |
-| Kernel privileged CPU avg (max) | `10.1%` (`19.1%`) | **`6.6%`** (`13.5%`) |
-| Context switches/s avg (max) | `80,530` (`146,862`) | **`59,516`** (`63,382`) |
-| Scheduler jitter spikes >2 ms (5 s) | `35` | **`5`** (−86%) |
-| Spin-gap P95 / P99 | `1.20 ms` / `2.46 ms` | **`0.60 ms`** / **`1.61 ms`** |
-| RTX 3090 SM utilization (`nvidia-smi`) | `52–59%` (avg `53%`) | **`56–64%`** |
-| RTX 3090 power draw | `240–265 W` | **`282–299 W`** (of `370 W`) |
-| Windows GPU 3D Engine (`G1R`) | `89.0%` | **`91.9%`** (max `93.9%`) |
-| Windows commit charge | `90.05%` (`22.9 / 25.5 GiB`) | **`69.4%`** (`22.4 / 32.0 GiB`) |
-| Memory Compression working set | `2.08 GiB` | **`13.8 MiB`** (−99.3%) |
-| `G1R` working set | `4.73 GiB` | **`8.72 GiB`** |
+- **Pass 1**: 8c/16t symmetric 4+4 CCX layout (initially with Guest L3 #0 on Host CCX 1), dynamic hook, 8–16 GiB pagefile, stock BIOS + `acpi-cpufreq`.
+- **Pass 2**: Guest L3 #0 swapped onto the higher-binned Host CCX 0 (`4-7,12-15` for host slices), BIOS PBO + `+100 MHz` Boost Override enabled, and `amd_pstate=guided` added to `GRUB_CMDLINE_LINUX_DEFAULT`.
 
-*\*The post-change run was taken shortly after loading the save while `G1R` was still streaming assets at `43.8 MB/s` and with the camera aimed slightly differently, which accounts for the higher P99/max tail.*
+| Metric | Baseline (6c/12t, inverted CCX) | Pass 1 (8c/16t, L3 #0 on CCX 1) | Pass 2 (L3 #0 on CCX 0 + PBO + `amd_pstate=guided`) |
+| --- | ---: | ---: | ---: |
+| DXGI ETW FPS (5 s) | `38.65 FPS` | `42.79 FPS` (+10.7%) | **`45.89 FPS`** (**+18.7%**) |
+| Frame time avg / P50 | `25.87` / `25.77 ms` | `23.37` / `22.50 ms` | **`21.79` / `21.42 ms`** |
+| Frame time min / P95 / P99 / max | `20.90` / `31.05` / `34.14` / `34.66 ms` | `18.71` / `30.89` / `43.39` / `46.44 ms`\* | **`17.57` / `25.38` / `33.76` / `44.16 ms`** |
+| `Present()` CPU blocking avg | `0.28 ms` | `0.27 ms` | — |
+| Main UE5 `Present` thread | `84.1%` | `86.9%` | **`89.1%`** (`TID 9732`) |
+| Total VM CPU avg (peak) | `55–59%` (`71.4%`) | `45.4–47.2%` (`61.9%`) | — |
+| Kernel privileged CPU avg (max) | `10.1%` (`19.1%`) | `6.6%` (`13.5%`) | — |
+| Context switches/s avg (max) | `80,530` (`146,862`) | `59,516` (`63,382`) | — |
+| Scheduler jitter spikes >2 ms (5 s) | `35` | `5` (−86%) | — |
+| Spin-gap P95 / P99 | `1.20` / `2.46 ms` | `0.60` / `1.61 ms` | — |
+| RTX 3090 SM utilization (`nvidia-smi`) | `41–59%` (avg `53%`) | `56–64%` | **`61–73%`** |
+| RTX 3090 power draw | `240–265 W` | `282–299 W` | **`292–305 W`** (of `370 W`) |
+| Windows GPU 3D Engine (`G1R`) | `89.0%` | `91.9%` (max `93.9%`) | — |
+| Windows commit charge | `90.05%` (`22.9 / 25.5 GiB`) | `69.4%` (`22.4 / 32.0 GiB`) | — |
+| Memory Compression working set | `2.08 GiB` | `13.8 MiB` (−99.3%) | — |
+| `G1R` working set | `4.73 GiB` | `8.72 GiB` | `8.45 GiB` |
+
+*\*Pass 1 was taken shortly after loading the save while `G1R` was still streaming assets at `43.8 MB/s`, which elevated its P99/max tail.*
 
 ## Remaining bottleneck
 
-Multi-core saturation, cross-CCX straddling, governor mismatch, host desktop contention on CCX 1, and commit pressure are resolved. What remains is the **single-thread Zen 2 ceiling on UE5's RHI/Render `Present` thread** (`TID 1844` at **86.9%** of one logical core, ~`20.3 ms` per `23.4 ms` frame), while the other 12 TaskGraph workers sit at `20–28%` each and the RTX 3090 still has ~`36%` SM and ~`70–85 W` power headroom. Further gains on this CPU require reducing per-frame CPU draw/shadow submission work in-game (View Distance, Shadows/VSM, Foliage, or ClassicRendering presets) or moving to a higher-IPC / 3D V-Cache AM4 CPU.
+Multi-core saturation, cross-CCX straddling, governor mismatch, host desktop contention, and commit pressure are resolved. What remains is the **single-thread Zen 2 ceiling on UE5's RHI/Render `Present` thread** (`TID 9732` at **89.1%** of one logical core in Pass 2), while the RTX 3090 now runs at **61–73% SM** and **~300 W** (of 370 W). Further gains on this CPU require reducing per-frame CPU draw/shadow submission work in-game (View Distance, Shadows/VSM, Foliage, or ClassicRendering presets) or moving to a higher-IPC / 3D V-Cache AM4 CPU.
 
 ## Host boost clocks and CPPC core ranking
 
-Under the 16-thread game load, `k10temp` reported `Tctl` at **60.6°C** (`Tccd1` **58.5°C**) and ASUS EC reported VRM at **36.0°C**, yet all cores settled at **4,112–4,172 MHz** rather than the 3700X's 4.4 GHz spec (`cpuinfo_max_freq: 4,426 MHz`). Three factors explain that ceiling:
+Under the stock 16-thread game load, `k10temp` reported `Tctl` at **60.6°C** (`Tccd1` **58.5°C**) and ASUS EC reported VRM at **36.0°C** (`30.0 A` at `1.34 V`), yet all cores settled at **4,112–4,172 MHz** rather than the 3700X's 4.4 GHz spec (`cpuinfo_max_freq: 4,426 MHz`). Three factors explained that ceiling:
 
 - **Stock 65 W TDP Precision Boost 2 limits**: 4.4 GHz is a 1–2 thread burst ceiling with idle cores parked in CC6 (`ACPI IOPORT 0x414`). With all cores active under a gaming VM, PB2 hits stock `88 W PPT / 60 A TDC / 90 A EDC` limits and settles near ~4.12–4.17 GHz regardless of cooling headroom.
-- **Per-CCX silicon ranking (`/sys/devices/system/cpu/cpu*/acpi_cppc/highest_perf`)**: all four fastest cores live on **CCX 0** (`cpu0=196`, `cpu3=196`, `cpu1=191`, `cpu2=186`), while **CCX 1** holds the four slower cores (`cpu4=181`, `cpu7=176`, `cpu5=171`, `cpu6=166`, all relative to `nominal_perf=135`).
-- **`acpi-cpufreq` driver**: even though the BIOS exposes full ACPI CPPC tables and the kernel builds `CONFIG_X86_AMD_PSTATE=y`, Zen 2 desktop defaults to `acpi-cpufreq` unless `amd_pstate=active` is passed on the kernel command line, so Linux does not use CPPC preferred-core scheduling.
+- **Per-CCX silicon ranking (`/sys/devices/system/cpu/cpu*/acpi_cppc/highest_perf`)**: all four fastest cores live on **CCX 0** (`cpu0=196`, `cpu3=196`, `cpu1=191`, `cpu2=186`), while **CCX 1** holds the four slower cores (`cpu4=181`, `cpu7=176`, `cpu5=171`, `cpu6=166`, all relative to `nominal_perf=135` stock / `132` with PBO).
+- **`acpi-cpufreq` driver**: even though the BIOS exposes full ACPI CPPC tables and the kernel builds `CONFIG_X86_AMD_PSTATE=y`, Zen 2 desktop defaults to `acpi-cpufreq` (`amd_pstate: driver load is disabled, boot with specific mode to enable this`) unless `amd_pstate=guided` or `amd_pstate=active` is passed on the kernel command line.
+
+### Enabling PBO + `amd_pstate=guided`
+
+Enabling **Precision Boost Overdrive** with `+100 MHz` Boost Clock Override in BIOS (`Advanced → AMD Overclocking → Precision Boost Overdrive`) and adding `amd_pstate=guided` to `GRUB_CMDLINE_LINUX_DEFAULT` produced:
+
+- **Driver & scheduler**: `scaling_driver = amd-pstate`, `amd_pstate/status = guided`, `amd_pstate/prefcore = enabled`, keeping `ondemand` and `performance` governors intact for `/etc/default/cpufrequtils` and `/etc/libvirt/hooks/qemu`.
+- **Frequency range**: `scaling_min_freq` dropped from `2,200 MHz` to **`550 MHz`** at idle, while `cpuinfo_max_freq` rose from `4,426 MHz` to **`4,524 MHz`** (light single-thread bursts reached **`4,250 MHz`** on `cpu0`).
+- **Sustained all-core gaming load**: `asusec` CPU current rose from `30.0 A` to **`38.0 A`** at `1.35 V` while `Tctl` stayed at **`60.6°C`** (`Tccd1` `59.8°C`, VRM `36.0°C`). True `acpi_cppc/feedback_ctrs` average frequency remained at **`4,107–4,125 MHz`** under full 16-thread load due to Zen 2's FIT V/F curve, with CCX 0 consistently holding ~25–30 MHz above CCX 1 (`4,125 MHz` vs `4,098–4,105 MHz`). Combined with moving Guest L3 #0 onto CCX 0, Gothic 1 Remake rose from `42.79 FPS` to **`45.89 FPS`** and P95 frame time tightened from `30.89 ms` to **`25.38 ms`**.
 
