@@ -3,8 +3,9 @@
 # Keeps the default 0-7 / 8-15 host baseline intact when the gaming VM is stopped
 # (so win11-dev-vm stays unaffected).
 #
-# Install:
-#   sudo install -m 0755 libvirt-hook-qemu /etc/libvirt/hooks/qemu
+# Install (libvirt >= 6.5 supports /etc/libvirt/hooks/qemu.d/ without replacing
+# an existing /etc/libvirt/hooks/qemu script):
+#   sudo install -D -m 0755 libvirt-hook-qemu /etc/libvirt/hooks/qemu.d/50-gaming-vm-tuning
 #   sudo systemctl restart libvirtd
 set -eu
 
@@ -49,23 +50,36 @@ resolve_governor() {
 
 set_all_governors() {
 	gov_name=$(resolve_governor "$1")
+	rc=0
 	for gov in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
 		[ -f "$gov" ] || continue
-		printf '%s\n' "$gov_name" > "$gov" 2>/dev/null || log "failed setting $gov=$gov_name"
+		if ! printf '%s\n' "$gov_name" > "$gov" 2>/dev/null; then
+			log "failed setting $gov=$gov_name"
+			rc=1
+		fi
 	done
+	return "$rc"
 }
 
 set_host_slices() {
 	cpus="$1"
-	systemctl set-property --runtime user.slice "AllowedCPUs=${cpus}" 2>/dev/null || log "failed setting user.slice AllowedCPUs=${cpus}"
-	systemctl set-property --runtime system.slice "AllowedCPUs=${cpus}" 2>/dev/null || log "failed setting system.slice AllowedCPUs=${cpus}"
+	rc=0
+	if ! systemctl set-property --runtime user.slice "AllowedCPUs=${cpus}" 2>/dev/null; then
+		log "failed setting user.slice AllowedCPUs=${cpus}"
+		rc=1
+	fi
+	if ! systemctl set-property --runtime system.slice "AllowedCPUs=${cpus}" 2>/dev/null; then
+		log "failed setting system.slice AllowedCPUs=${cpus}"
+		rc=1
+	fi
+	return "$rc"
 }
 
 case "${OP}:${SUBOP}" in
 prepare:begin)
 	log "${DOMAIN}: applying gaming profile (all CPUs=${GAMING_GOVERNOR}, host slices=${GAMING_HOST_CPUS})"
-	set_all_governors "$GAMING_GOVERNOR"
-	set_host_slices "$GAMING_HOST_CPUS"
+	set_all_governors "$GAMING_GOVERNOR" || true
+	set_host_slices "$GAMING_HOST_CPUS" || true
 	;;
 release:end)
 	GOVERNOR="ondemand"
@@ -81,11 +95,19 @@ release:end)
 	fi
 
 	log "${DOMAIN}: restoring default host profile (base governor=${GOVERNOR}, host slices=${HOST_CPUS})"
-	set_all_governors "$GOVERNOR"
+	rc=0
+	set_all_governors "$GOVERNOR" || rc=1
 	if [ -x /usr/local/sbin/set-vm-cpu-governor ]; then
-		/usr/local/sbin/set-vm-cpu-governor 2>/dev/null || log "set-vm-cpu-governor failed"
+		if ! /usr/local/sbin/set-vm-cpu-governor 2>/dev/null; then
+			log "set-vm-cpu-governor failed"
+			rc=1
+		fi
 	fi
-	set_host_slices "$HOST_CPUS"
+	set_host_slices "$HOST_CPUS" || rc=1
+	if [ "$rc" -ne 0 ]; then
+		log "${DOMAIN}: incomplete host profile restore; re-run '$0 ${DOMAIN} release end' to reconcile"
+		exit "$rc"
+	fi
 	;;
 esac
 

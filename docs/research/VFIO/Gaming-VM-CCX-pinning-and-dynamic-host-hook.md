@@ -102,19 +102,21 @@ After cold-booting the guest, `GetLogicalProcessorInformationEx` inside Windows 
 
 ### 2. Dynamic libvirt QEMU hook for `win11-gs-gaming-vm`
 
-Because `win11-dev-vm` still uses `8-15`, the static `0-7` / `8-15` baseline was kept untouched and a dynamic hook ([`host/libvirt-hook-qemu`](host/libvirt-hook-qemu)) was installed at `/etc/libvirt/hooks/qemu`:
+Because `win11-dev-vm` still uses `8-15`, the static `0-7` / `8-15` baseline was kept untouched and a dynamic hook ([`host/libvirt-hook-qemu`](host/libvirt-hook-qemu)) was installed under `/etc/libvirt/hooks/qemu.d/` (libvirt `>= 6.5` runs executable scripts in `qemu.d/` alongside any existing `/etc/libvirt/hooks/qemu` handler without replacing it):
 
 - **`prepare:begin`**: switches all CPUs (`0-15`) to `performance` and sets runtime `AllowedCPUs=4-7,12-15` on `user.slice` and `system.slice`, keeping **Host CCX 0 (`0-3,8-11`)** clear of host userspace while leaving Host CCX 1 for Looking Glass, Xorg, and desktop apps.
-- **`release:end`**: restores the base governor from `/etc/default/cpufrequtils` (falling back to `powersave` automatically if `amd_pstate=active` is enabled and `ondemand` is not offered), re-runs `/usr/local/sbin/set-vm-cpu-governor`, and restores `user.slice`/`system.slice` `AllowedCPUs` from `/etc/default/vm-host-cpus`.
+- **`release:end`**: restores the base governor from `/etc/default/cpufrequtils` (falling back to `powersave` automatically if `amd_pstate=active` is enabled and `ondemand` is not offered), re-runs `/usr/local/sbin/set-vm-cpu-governor`, and restores `user.slice`/`system.slice` `AllowedCPUs` from `/etc/default/vm-host-cpus`. If any restore step fails, the hook logs the error and exits non-zero so `libvirtd` records the incomplete restore; re-run `sudo /etc/libvirt/hooks/qemu.d/50-gaming-vm-tuning win11-gs-gaming-vm release end` to reconcile manually.
 
-Install and reload `libvirtd` (restarting `libvirtd` does not interrupt running VMs, and is required so `libvirtd` picks up a newly created hook script):
+Install (`install -D` creates `/etc/libvirt/hooks/qemu.d/` if it does not yet exist) and reload `libvirtd` (restarting `libvirtd` does not interrupt running VMs, and is required so `libvirtd` picks up a newly created hook script):
 
 ```bash
-sudo install -m 0755 docs/research/VFIO/host/libvirt-hook-qemu /etc/libvirt/hooks/qemu
+sudo install -D -m 0755 docs/research/VFIO/host/libvirt-hook-qemu /etc/libvirt/hooks/qemu.d/50-gaming-vm-tuning
 sudo systemctl restart libvirtd
 ```
 
-Optional overrides can be placed in `/etc/default/vm-gaming-hook` (`GAMING_VM`, `GAMING_HOST_CPUS`, `GAMING_GOVERNOR`).
+If `win11-gs-gaming-vm` is already running when you install the hook, restarting `libvirtd` sends a `reconnect` event rather than `prepare:begin`. Stop and start the VM once so the gaming profile is applied.
+
+Optional overrides can be placed in `/etc/default/vm-gaming-hook` (`GAMING_VM`, `GAMING_HOST_CPUS`, `GAMING_GOVERNOR`). Stop the currently active gaming VM before changing `GAMING_VM` so its `release:end` cleanup runs before retargeting.
 
 ### 3. Explicit Windows pagefile sizing
 
@@ -174,7 +176,7 @@ Under the stock 16-thread game load, `k10temp` reported `Tctl` at **60.6°C** (`
 
 Enabling **Precision Boost Overdrive** with `+100 MHz` Boost Clock Override in BIOS (`Advanced → AMD Overclocking → Precision Boost Overdrive`) and adding `amd_pstate=guided` to `GRUB_CMDLINE_LINUX_DEFAULT` produced:
 
-- **Driver & scheduler**: `scaling_driver = amd-pstate`, `amd_pstate/status = guided`, `amd_pstate/prefcore = enabled`, keeping `ondemand` and `performance` governors intact for `/etc/default/cpufrequtils` and `/etc/libvirt/hooks/qemu`.
+- **Driver & scheduler**: `scaling_driver = amd-pstate`, `amd_pstate/status = guided`, `amd_pstate/prefcore = enabled`, keeping `ondemand` and `performance` governors intact for `/etc/default/cpufrequtils` and `/etc/libvirt/hooks/qemu.d/50-gaming-vm-tuning`.
 - **Frequency range**: `scaling_min_freq` dropped from `2,200 MHz` to **`550 MHz`** at idle, while `cpuinfo_max_freq` rose from `4,426 MHz` to **`4,524 MHz`** (light single-thread bursts reached **`4,250 MHz`** on `cpu0`).
 - **Sustained all-core gaming load**: `asusec` CPU current rose from `30.0 A` to **`38.0 A`** at `1.35 V` while `Tctl` stayed at **`60.6°C`** (`Tccd1` `59.8°C`, VRM `36.0°C`). True `acpi_cppc/feedback_ctrs` average frequency remained at **`4,107–4,125 MHz`** under full 16-thread load due to Zen 2's FIT V/F curve, with CCX 0 consistently holding ~25–30 MHz above CCX 1 (`4,125 MHz` vs `4,098–4,105 MHz`). Combined with moving Guest L3 #0 onto CCX 0, Gothic 1 Remake rose from `42.79 FPS` to **`45.89 FPS`** and P95 frame time tightened from `30.89 ms` to **`25.38 ms`**.
 

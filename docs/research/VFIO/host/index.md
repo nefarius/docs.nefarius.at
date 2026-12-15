@@ -11,6 +11,6 @@ From a repository checkout:
 ```bash
 sudo sh docs/research/VFIO/host/install.sh 8-15
 sudo sh docs/research/VFIO/host/install-host-affinity.sh
-sudo install -m 0755 docs/research/VFIO/host/libvirt-hook-qemu /etc/libvirt/hooks/qemu
+sudo install -D -m 0755 docs/research/VFIO/host/libvirt-hook-qemu /etc/libvirt/hooks/qemu.d/50-gaming-vm-tuning
 sudo systemctl restart libvirtd
 ```
