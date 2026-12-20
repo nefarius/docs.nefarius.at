@@ -23,7 +23,7 @@ The Ubuntu / Mint `looking-glass-client` package is **B6**. The Windows host ins
 
 Do not run two domains against the same IVSHMEM file (or the same GPU) at once.
 
-Rust `virtiofsd` 1.10 (Ubuntu / Mint 22) dies with `Illegal seek` / `vhost_set_mem_table failed` if the domain also maps `/dev/kvmfr0`. That char device is not seekable, so the daemon exits and the guest share disappears. Use **standard `/dev/shm` IVSHMEM** on any guest that also has virtiofs. Keep kvmfr for domains that do not use virtiofs.
+On Mint 22, the packaged `virtiofsd` 1.10.0 failed with `Illegal seek` when I mapped `/dev/kvmfr0`. This guide uses file-backed IVSHMEM to keep the share available. I later [tested KVMFR with virtiofsd 1.15.0](Looking-Glass-KVMFR-virtiofs.md) and verified the shared drive with DMA active.
 
 ## Host: shared memory
 
@@ -58,7 +58,7 @@ If AppArmor is enforcing, allow `/dev/shm/looking-glass rw,` in `/etc/apparmor.d
 
 ## Domain XML
 
-Keep Spice for input and clipboard, drop the emulated QXL head (passthrough GPU is the only display), drop the USB tablet, and add virtio keyboard/mouse. Use libvirt `<shmem>`, not a qemu:commandline kvmfr backend.
+Keep Spice for input and clipboard, drop the emulated QXL head (the passthrough GPU is the only display) and the USB tablet, and add virtio keyboard and mouse devices. This configuration uses libvirt `<shmem>`.
 
 ```xml
 <domain type="kvm">
@@ -202,4 +202,4 @@ looking-glass-client
 
 If the client says it is waiting for the host, the Windows service is not running or IVSHMEM is missing. If both ends are running but the picture is still empty, check the guest GPU has a sink. If the picture is cropped at the bottom, the IVSHMEM size is too small for that resolution.
 
-If virtiofs dies with `Illegal seek` / `vhost_set_mem_table failed`, the domain is still mapping `/dev/kvmfr0`. Remove the kvmfr `qemu:commandline` block.
+If QEMU reports `vhost_set_mem_table failed`, check the virtiofsd log for `Illegal seek`. With the affected daemon, restore the file-backed `<shmem>` device and remove the KVMFR arguments, or follow the [side-by-side daemon upgrade](Looking-Glass-KVMFR-virtiofs.md).

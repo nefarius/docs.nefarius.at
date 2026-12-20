@@ -202,7 +202,7 @@ Windows 11 boots from OVMF (`OVMF_CODE_4M.secboot.fd`) with an emulated TPM 2.0.
 </clock>
 ```
 
-`access mode=shared` is required for virtiofs. On Mint 22, rust `virtiofsd` 1.10 cannot share a domain with `/dev/kvmfr0` (`Illegal seek`). Looking Glass on a virtiofs guest must use `/dev/shm` — see [Looking Glass B7](./Looking-Glass-B7.md).
+Virtiofs requires shared guest memory. On Mint 22, I used [file-backed IVSHMEM](./Looking-Glass-B7.md) because the packaged `virtiofsd` 1.10.0 failed with `Illegal seek` on `/dev/kvmfr0`. A [separate virtiofsd 1.15.0 for the gaming VM](./Looking-Glass-KVMFR-virtiofs.md) let me use KVMFR and keep the shared drive.
 
 Spice stays for input. Do not add a QXL head when the RTX 2080 SUPER is the only display.
 
