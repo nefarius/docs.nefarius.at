@@ -2,7 +2,7 @@
 
 I wanted to use DMA for [Looking Glass B7](Looking-Glass-B7.md) without losing the shared drive in my [Windows 11 gaming VM](Windows-11-Gaming-VM.md). An earlier attempt to use `/dev/kvmfr0` had broken the virtiofs share on `Z:`. The fix turned out to be on the Linux side, in the library that the file server uses to map guest memory.
 
-With **virtiofsd 1.15.0** serving the same directory, I could switch Looking Glass to KVMFR and keep the drive. The Linux client went from **18.49% to 8.78% of one logical CPU** at roughly the same guest update rate. That's a 52.5% reduction in client CPU time for this workload.
+With **virtiofsd 1.15.0** serving the same directory, I could switch Looking Glass to KVMFR and keep the drive. The Linux client went from **18.49% to 8.78% of one logical CPU** at roughly the same guest update rate. That's a 52.5% reduction in client CPU time for the synthetic animation. In [Gothic 1 Remake](#gothic-1-remake-at-60-and-120-hz), the client used about 46% less CPU with KVMFR.
 
 ## Why the drive disappeared
 
@@ -148,7 +148,30 @@ For the recorded runs I sampled the Linux client's and QEMU's user plus system C
 
 Compare the last two rows to hold the daemon version constant. The client saved about 9.71 percentage points of one logical CPU. QEMU varied from 99.81% to 130.10% in the file-backed 1.15.0 runs alone. I wouldn't infer a QEMU improvement from those medians.
 
-I checked the Looking Glass overlay 15 times per configuration. The guest update rate stayed near 118 updates per second. These spot checks tell me the client kept up with the animation. Game frame times, input latency and sustained file transfer speeds need separate tests.
+I checked the Looking Glass overlay 15 times per configuration. The guest update rate stayed near 118 updates per second. These spot checks tell me the client kept up with the animation. I measured game frame times separately below.
+
+## Gothic 1 Remake at 60 and 120 Hz
+
+Would the CPU saving hold up in a game? I launched vanilla Gothic 1 Remake from the same shortcut each time and loaded the same courtyard quicksave. I left the character standing still while NPCs and the idle camera moved. The game kept its 60 FPS cap with VSync off.
+
+I kept virtiofsd 1.15.0 and the same fullscreen client settings throughout. I checked the guest's 1920×1080 output and refresh rate before and after each capture. I ran KVMFR at 120 Hz then 60 Hz, switched to file backing and reversed the order.
+
+| Guest | IVSHMEM backing | Client CPU | QEMU CPU | Mean FPS | 99th percentile frame time |
+|---|---|---:|---:|---:|---:|
+| 60 Hz | File | 9.60% | 941.71% | 45.27 | 33.73 ms |
+| 60 Hz | KVMFR | 5.21% | 951.56% | 44.90 | 33.87 ms |
+| 120 Hz | File | 9.47% | 935.78% | 44.65 | 34.35 ms |
+| 120 Hz | KVMFR | 5.07% | 950.03% | 45.26 | 33.06 ms |
+
+**KVMFR saved about 4.4 percentage points of one logical CPU at either refresh rate.** That's roughly 46% of the client's CPU time, or 0.27 percentage points of total capacity on this 16-thread Ryzen 7 3700X. QEMU used slightly more CPU in both KVMFR runs, so I can't claim an overall host CPU saving.
+
+I kept **KVMFR at 120 Hz**. The client cost was almost identical at 60 Hz. The game averaged about 45 FPS in all four runs, and the small FPS difference between transports changed direction with refresh rate. This scene can't tell me how well the setup handles a game rendering above 60 FPS.
+
+### How I measured it
+
+I used seconds 10–100 of one capture per configuration. The [CSV with all twelve 30-second windows](../assets/looking-glass/gothic-windows.csv) splits each capture into three consecutive intervals. The table uses the full 90 seconds for each row. PresentMon 2.6.0 measured time between presents in the guest. I calculated FPS as 1,000 divided by the mean interval in milliseconds. These measurements don't cover physical display delivery or input latency.
+
+I estimated other host activity by subtracting QEMU, Looking Glass and virtiofsd from busy CPU time. The difference between transports was 0.09 percentage points of total host capacity at 120 Hz and 0.75 points at 60 Hz. I kept the busier middle interval of the file-backed 60 Hz run. Client CPU stayed between 9.53% and 9.63% across its three intervals. The host and guest collectors started a few seconds apart, so the windows are approximate matches.
 
 ## Roll back
 
