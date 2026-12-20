@@ -167,6 +167,8 @@ I kept virtiofsd 1.15.0 and the same fullscreen client settings throughout. I ch
 
 I kept **KVMFR at 120 Hz**. The client cost was almost identical at 60 Hz. The game averaged about 45 FPS in all four runs, and the small FPS difference between transports changed direction with refresh rate. This scene can't tell me how well the setup handles a game rendering above 60 FPS.
 
+I followed up on [why Gothic 1 Remake stayed near 45 FPS](Gothic-1-Remake-Frame-Times.md). With KVMFR and 120 Hz held constant, changing two in-game settings brought the same courtyard to 59.16 FPS.
+
 ### How I measured it
 
 I used seconds 10–100 of one capture per configuration. The [CSV with all twelve 30-second windows](../assets/looking-glass/gothic-windows.csv) splits each capture into three consecutive intervals. The table uses the full 90 seconds for each row. PresentMon 2.6.0 measured time between presents in the guest. I calculated FPS as 1,000 divided by the mean interval in milliseconds. These measurements don't cover physical display delivery or input latency.
