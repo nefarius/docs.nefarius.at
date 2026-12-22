@@ -26,7 +26,7 @@ This is a general-purpose section where mixed content ends up that doesn't reall
 - [Raw virtio-blk boot disk](VFIO/Raw-virtio-blk-boot-disk.md) — Boot the Windows guest from virtio-blk instead of an emulated SATA qcow2 disk.
 - [Debugging Windows 11 guest stalls that look like slow disk I/O](VFIO/Windows-11-guest-stalls.md) — Isolate wedged VirtIO-FS/WinFsp mounts, stale IPv6 DNS, leftover Defender filters, and Windows 11 24H2/25H2 Smart App Control MSI stalls.
 - [Debugging RTX 3090 VFIO throttling, PCIe drops, and repaste](VFIO/RTX-3090-passthrough-thermals-and-repaste.md) — Trace Superposition 3,354 throttling and `header type 127` PCIe bus drops on a passed-through Palit RTX 3090 GameRock to baked die paste, raising the score to 12,107.
-- [RTX 3090 VFIO airflow tests and CoolerControl fan curves](VFIO/RTX-3090-passthrough-airflow-and-fan-curves.md) — Compare case panels, intake filtering, and host fan speeds, then use guest GPU telemetry to drive modest Linux fan curves.
+- [RTX 3090 VFIO airflow tests and CoolerControl fan curves](VFIO/RTX-3090-passthrough-airflow-and-fan-curves.md) — Compare case panels, intake filtering, and host fan speeds, then use guest GPU telemetry from [CoolerControl-LHM](https://github.com/nefarius/CoolerControl-LHM) to drive modest Linux fan curves.
 - [Profiling a CPU-bound UE5 gaming VM, fixing Zen 2 CCX pinning, and adding a dynamic libvirt hook](VFIO/Gaming-VM-CCX-pinning-and-dynamic-host-hook.md) — Diagnose a single-thread UE5 RHI/Render bottleneck in Gothic 1 Remake, fix inverted Zen 2 CCX/L3 pinning, add a dynamic `libvirt` governor/slice hook, and raise the Windows pagefile.
 
 ## Developer tools
