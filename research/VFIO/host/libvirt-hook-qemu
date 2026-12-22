@@ -1,0 +1,114 @@
+#!/bin/sh
+# Dynamic host CPU governor and systemd slice affinity hook for win11-gs-gaming-vm.
+# Keeps the default 0-7 / 8-15 host baseline intact when the gaming VM is stopped
+# (so win11-dev-vm stays unaffected).
+#
+# Install (libvirt >= 6.5 supports /etc/libvirt/hooks/qemu.d/ without replacing
+# an existing /etc/libvirt/hooks/qemu script):
+#   sudo install -D -m 0755 libvirt-hook-qemu /etc/libvirt/hooks/qemu.d/50-gaming-vm-tuning
+#   sudo systemctl restart libvirtd
+set -eu
+
+DOMAIN="${1:-}"
+OP="${2:-}"
+SUBOP="${3:-}"
+
+GAMING_VM="win11-gs-gaming-vm"
+GAMING_HOST_CPUS="4-7,12-15"
+GAMING_GOVERNOR="performance"
+
+if [ -r /etc/default/vm-gaming-hook ]; then
+	# shellcheck disable=SC1091
+	. /etc/default/vm-gaming-hook
+fi
+
+[ "$DOMAIN" = "$GAMING_VM" ] || exit 0
+
+log() {
+	logger -t libvirt-hook-qemu -- "$*" 2>/dev/null || true
+}
+
+resolve_governor() {
+	want="$1"
+	avail_file="/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors"
+	if [ -r "$avail_file" ]; then
+		avail=" $(cat "$avail_file") "
+		case "$avail" in
+		*" $want "*)
+			printf '%s\n' "$want"
+			return 0
+			;;
+		*" powersave "*)
+			log "governor '$want' unavailable (driver offers:$(cat "$avail_file")); falling back to powersave"
+			printf '%s\n' "powersave"
+			return 0
+			;;
+		esac
+	fi
+	printf '%s\n' "$want"
+}
+
+set_all_governors() {
+	gov_name=$(resolve_governor "$1")
+	gov_rc=0
+	for gov in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
+		[ -f "$gov" ] || continue
+		if ! printf '%s\n' "$gov_name" > "$gov" 2>/dev/null; then
+			log "failed setting $gov=$gov_name"
+			gov_rc=1
+		fi
+	done
+	return "$gov_rc"
+}
+
+set_host_slices() {
+	cpus="$1"
+	slice_rc=0
+	if ! systemctl set-property --runtime user.slice "AllowedCPUs=${cpus}" 2>/dev/null; then
+		log "failed setting user.slice AllowedCPUs=${cpus}"
+		slice_rc=1
+	fi
+	if ! systemctl set-property --runtime system.slice "AllowedCPUs=${cpus}" 2>/dev/null; then
+		log "failed setting system.slice AllowedCPUs=${cpus}"
+		slice_rc=1
+	fi
+	return "$slice_rc"
+}
+
+case "${OP}:${SUBOP}" in
+prepare:begin)
+	log "${DOMAIN}: applying gaming profile (all CPUs=${GAMING_GOVERNOR}, host slices=${GAMING_HOST_CPUS})"
+	set_all_governors "$GAMING_GOVERNOR" || true
+	set_host_slices "$GAMING_HOST_CPUS" || true
+	;;
+release:end)
+	GOVERNOR="ondemand"
+	if [ -r /etc/default/cpufrequtils ]; then
+		# shellcheck disable=SC1091
+		. /etc/default/cpufrequtils
+	fi
+
+	HOST_CPUS="0-7"
+	if [ -r /etc/default/vm-host-cpus ]; then
+		# shellcheck disable=SC1091
+		. /etc/default/vm-host-cpus
+	fi
+
+	log "${DOMAIN}: restoring default host profile (base governor=${GOVERNOR}, host slices=${HOST_CPUS})"
+	restore_rc=0
+	set_all_governors "$GOVERNOR" || restore_rc=1
+	if [ -x /usr/local/sbin/set-vm-cpu-governor ]; then
+		if ! /usr/local/sbin/set-vm-cpu-governor 2>/dev/null; then
+			log "set-vm-cpu-governor failed"
+			restore_rc=1
+		fi
+	fi
+	set_host_slices "$HOST_CPUS" || restore_rc=1
+	if [ "$restore_rc" -ne 0 ]; then
+		log "${DOMAIN}: incomplete host profile restore; keep ${DOMAIN} stopped and re-run '$0 ${DOMAIN} release end' to reconcile"
+		exit "$restore_rc"
+	fi
+	;;
+esac
+
+exit 0
