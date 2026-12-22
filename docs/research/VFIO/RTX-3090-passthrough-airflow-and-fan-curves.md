@@ -85,3 +85,13 @@ While libvirt confirms that the VM is shut off, the sensor reports the highest o
 The first version of the VM-aware sensor still briefly sent both fans to full speed during Windows startup while LibreHardwareMonitor's endpoint was unavailable. Bridge version 0.3.0 adds a **60 s startup grace period** after the bridge observes libvirt change from `shut off` to `running`. During this window, the curves use the same live host readings until the first valid RTX core sample, then switch to the RTX. Configure the window with `vm_fallback.startup_grace_seconds` in the bridge's `config.toml`. A value of 0 disables it.
 
 If the core reading drops out after that first sample, or if it is still missing at the end of the grace period, CoolerControl applies its normal full-speed fail-safe. A failed or unknown libvirt state cancels startup grace, and restarting the bridge while the VM is running grants no new window. The startup and dropout paths were checked with automated tests.
+
+## Caching DNS lookups in the LibreHardwareMonitor bridge
+
+When the bridge polled `http://<windows-guest>.lan:8085/data.json` every **2 seconds** by spawning a fresh `curl` process per sample, each poll issued one `A` and one `AAAA` query. Because local `.lan` records served through Pi-hole and OpenWrt carry **TTL = 0**, `systemd-resolved` could not cache them and forwarded every lookup over the network — totaling **85,432 queries in 24 hours** (`42,614` `A` and `42,614` `AAAA`) for the gaming VM hostname alone.
+
+To stop the DNS churn without hardcoding an IP address, the bridge now caches `socket.getaddrinfo()` results in memory for **300 seconds** (5 minutes) and passes the resolved IPv4 and bracketed IPv6 addresses to `curl` via `--resolve <host>:<port>:<addrs>`. This keeps `curl`'s existing flags, TLS SNI, timeout, and response size limits intact while cutting steady-state DNS traffic for the guest hostname from roughly **85,400 queries/day** to **~576 queries/day** (a **99.3%** reduction).
+
+- **IP-literal URLs** bypass the resolver cache completely.
+- **Immediate invalidation on error or shutdown:** any `curl` failure/timeout or a non-`running` libvirt state clears the cached addresses so a new DHCP lease after a guest reboot or address change is resolved on the next poll.
+- **Verification:** automated unit tests cover cache reuse, TTL expiry, error invalidation, IPv6 formatting, and IP-literal bypass, and `lhm-device --check` confirmed live guest telemetry over `--resolve`.
