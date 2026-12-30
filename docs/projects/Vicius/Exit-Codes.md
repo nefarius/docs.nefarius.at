@@ -44,7 +44,7 @@ Code | Description
 `115` | The downloaded payload does not match the manifest checksum. See [Download Integrity](Download-Integrity.md).
 `116` | Payload signature verification failed under the active policy, or (when [`--strict-verification`](Command-Line-Arguments.md#-strict-verification) is active) a release lacked a required SHA-256 `checksum`. See [Signature Verification](Signature-Verification.md) and [Download Integrity](Download-Integrity.md).
 `117` | The verified publisher certificate did not match the configured pin. See [Signature Verification](Signature-Verification.md).
-`118` | A manifest Ed25519 signature required by local policy was missing or invalid, or the `.minisig` sidecar could not be fetched. See [Signature Verification](Signature-Verification.md).
+`118` | Manifest Ed25519 signature verification failed when manifest signing is enabled at build time (`NV_MANIFEST_PUBLIC_KEY` defined) — the `.minisig` sidecar was missing, could not be fetched, or had an invalid signature. See [Signature Verification](Signature-Verification.md).
 `119` | The manifest was rejected by the persisted rollback policy (`manifestVersion` downgrade detected). See [Signature Verification](Signature-Verification.md).
 `123` | The temporary updater (`--temporary`) could not authenticate the parent process or complete the handoff.
 `124` | [`--install --machine-wide`](Command-Line-Arguments.md#-machine-wide) or `--uninstall --machine-wide` was requested from a process that is not an elevated Administrator or `SYSTEM`. Re-run from an elevated prompt or installer.

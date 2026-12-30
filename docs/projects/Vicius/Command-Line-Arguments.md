@@ -36,7 +36,7 @@ Can be used with [`--install`](#-install) or [`--uninstall`](#-uninstall) to reg
 - `--install --machine-wide` writes `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run` (64-bit view) with `"<updater>" --autostart --no-scheduled-task`, and creates one Scheduled Task that runs as `BUILTIN\Users` (`S-1-5-32-545`) in each interactive session.
 - `--install --machine-wide` also removes the current user's leftover `HKCU` Run value for the same updater name, then recreates the shared Scheduled Task as machine-wide. Other users' per-user Run values are left in place and must be cleaned separately if they should not keep launching `--autostart`.
 - `--uninstall --machine-wide` removes that machine-wide Run value and Scheduled Task. A missing value or task is not an error.
-- A per-user `--uninstall` removes the current-user Run value and leaves a machine-wide Scheduled Task in place.
+- A per-user `--uninstall` removes only the current-user `HKCU` Run value and leaves both the machine-wide `HKLM` Run value and machine-wide Scheduled Task in place.
 - The process must already be elevated (Administrator or `SYSTEM`). Unelevated callers exit with [`124`](Exit-Codes.md) (`NV_E_ELEVATION_REQUIRED`) and do not change registration.
 - The updater must already be installed on an administrator-protected path on the Windows system drive, with no reparse points along the installation path. Callers that fail this check exit with [`125`](Exit-Codes.md) (`NV_E_MACHINE_WIDE_PATH`) and do not change registration.
 - [`--no-autostart`](#-no-autostart) and [`--no-scheduled-task`](#-no-scheduled-task) still skip the corresponding machine-wide step.
@@ -44,7 +44,7 @@ Can be used with [`--install`](#-install) or [`--uninstall`](#-uninstall) to reg
 
 ### `--uninstall`
 
-Removes the autostart registration and deletes the scheduled task job. Pass [`--machine-wide`](#-machine-wide) to remove a machine-wide registration; a per-user `--uninstall` removes only the current-user Run value and leaves a machine-wide Scheduled Task in place. The process will exit after these tasks finished successfully or on error.
+Removes the autostart registration and deletes the scheduled task job. Pass [`--machine-wide`](#-machine-wide) to remove a machine-wide registration; a per-user `--uninstall` removes only the current-user `HKCU` Run value and leaves both the machine-wide `HKLM` Run value and machine-wide Scheduled Task in place. The process will exit after these tasks finished successfully or on error.
 
 ### `--skip-self-update`
 
