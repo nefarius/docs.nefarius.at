@@ -36,7 +36,7 @@ The comparison is **case-insensitive**.
 !!! warning "Algorithm recommendations"
     Prefer `SHA256` for new configurations. `MD5` and `SHA1` are provided for compatibility but are not collision-resistant; they should not be used in security-sensitive environments.
 
-If the computed hash does not match the expected value, the download is rejected and the update fails with exit code `116`.
+If the computed hash does not match the expected value, the download is rejected and the update fails with exit code `115`.
 
 ## Self-updater checksum
 
@@ -66,12 +66,13 @@ The `detectionChecksum` field on a release object is separate from the download 
 
 ## Strict mode
 
-When the updater is invoked with [`--strict-verification`](Command-Line-Arguments.md#-strict-verification), a release that does not provide a `checksum` object is rejected **after download**, during the integrity check phase. This enforces checksum presence as a policy requirement. The rejection exits with code `116`.
+When the updater is invoked with [`--strict-verification`](Command-Line-Arguments.md#-strict-verification), a release must provide a `SHA256` `checksum` object. A missing `checksum`, or an `MD5` / `SHA1` digest (even if it matches), is rejected **after download** during the integrity check phase with exit code `116`. A mismatched `SHA256` digest fails with exit code `115`.
 
 ## Related exit codes
 
 Code | Description
 ---|---
-`116` | All post-download integrity/authenticity failures, including checksum mismatch and (when `--strict-verification` is active) a missing `checksum` field.
+`115` | Downloaded payload does not match the manifest checksum.
+`116` | Signature verification failed, or (when `--strict-verification` is active) the release lacked a required `SHA256` `checksum` field.
 
 See [Exit Codes](Exit-Codes.md) for the full list.

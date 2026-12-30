@@ -31,6 +31,12 @@ Check out the [Swagger documentation](https://vicius.api.nefarius.systems/swagge
 
 An ever growing collection of example configurations [is hosted here](https://vicius.api.nefarius.systems/swagger/index.html#/Examples).
 
+## URL, size, and versioning requirements
+
+- **HTTPS URLs:** Use HTTPS for release and self-update artifact URLs, including mirrors and redirect targets. Browser links such as help, installation error, and emergency URLs accept only absolute HTTPS URLs without embedded credentials. Remote Markdown images also require HTTPS.
+- **Byte sizes:** Supply `downloadSize` and `detectionSize` in bytes. Native x86 clients support values above 4 GiB.
+- **Signed manifest rollback protection:** If the manifest includes a signed `manifestVersion`, use a monotonically increasing value within each channel. After a version is recorded, omitting `manifestVersion` does not reset rollback protection. See [Signature Verification](Signature-Verification.md#downgrade-rollback-protection).
+
 ## Related topics
 
 - [Setup Exit Code Handling](Setup-Exit-Codes.md) — configure which setup exit codes are treated as success, attach custom UI messages, and add per-code help buttons.
