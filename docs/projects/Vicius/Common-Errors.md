@@ -39,4 +39,10 @@ This error is a security check that fires when the updater is running as a tempo
 
 ## Signature or checksum verification failed
 
-When a post-download integrity or authenticity check fails (checksum mismatch, invalid Authenticode chain, publisher pin mismatch, or a missing checksum when `--strict-verification` is active), the updater exits with code `116`. All of these failure types currently share this exit code — see [Exit Codes](Exit-Codes.md#reserved--not-yet-individually-emitted) for details on the reserved granular codes.
+When a post-download integrity or authenticity check fails, the updater exits with a granular error code:
+
+- `115` — downloaded payload checksum mismatch
+- `116` — invalid or untrusted Authenticode signature, or a missing/non-SHA-256 checksum when `--strict-verification` is active
+- `117` — verified publisher certificate does not match the configured pin
+
+See [Exit Codes](Exit-Codes.md) for the full list.

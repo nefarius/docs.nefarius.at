@@ -54,7 +54,7 @@ Value | Description
 `Strict` | The certificate identity must also match the configured publisher pin. Fails with an error if no pin can be resolved.
 
 !!! warning "Strict policy requires a resolvable pin"
-    If you set `Strict` but neither `signatureConfig` nor a per-release `signature` can be resolved (and the updater binary itself is unsigned when using `FromUpdaterBinary`), the update will always be rejected.
+    If you set `Strict` but neither `signatureConfig` nor a per-release `signature` can be resolved (and the updater binary itself is unsigned when using `FromUpdaterBinary`), the update will always be rejected. An empty pin configuration does not satisfy strict publisher comparison.
 
 ### `signatureStrategy`
 
@@ -163,7 +163,7 @@ minisign -S -s ~/.minisign/minisign.key -m updates.json
 # Produces updates.json.minisig alongside updates.json
 ```
 
-Serve both files from the same URL root. The updater derives the sidecar URL automatically by appending `.minisig` to the manifest URL.
+Serve both files from the same URL root. The updater derives the sidecar URL automatically by appending `.minisig` to the manifest URL. Publish the detached signature for the exact manifest bytes served to clients.
 
 ### Signing new manifests after a cert renewal
 
@@ -173,7 +173,7 @@ Sign your updated manifest with the **same Ed25519 key**. No redeployment of the
 
 ## Downgrade / Rollback Protection
 
-When manifest signing is enabled (`NV_MANIFEST_PUBLIC_KEY` defined), the updater also enforces a monotonically increasing `manifestVersion` field.
+When manifest signing is enabled (`NV_MANIFEST_PUBLIC_KEY` defined), the updater also enforces a monotonically increasing `manifestVersion` field within each channel.
 
 Add an unsigned integer as a **root-level** field of your manifest JSON:
 
@@ -188,10 +188,9 @@ Add an unsigned integer as a **root-level** field of your manifest JSON:
 !!! warning "`manifestVersion` is a root-level field"
     The field must be at the top level of the JSON object, not nested inside `instance`. Nesting it under `instance` will cause it to be ignored.
 
-If the server delivers a manifest whose `manifestVersion` is lower than the last successfully processed version on that client, the update check is rejected. The last seen version is persisted in the registry at `HKCU\Software\<manufacturer>\<product>\Vicius\ManifestVersion`. A registry failure (e.g. write permission error) is non-fatal — the updater logs a warning and continues.
+If the server delivers a manifest whose `manifestVersion` is lower than the last recorded version for that channel, the update check is rejected with exit code `119` (`NV_E_MANIFEST_DOWNGRADE`). After a version is recorded for a channel, omitting `manifestVersion` in a later manifest does not reset rollback protection and is also rejected with exit code `119`.
 
-!!! note "Current runtime behavior"
-    A manifest rollback detection failure causes `RequestUpdateInfo()` to fail, which the process reports as exit code `104` (`NV_E_SERVER_RESPONSE`). Exit code `119` (`NV_E_MANIFEST_DOWNGRADE`) is reserved for this condition but is not yet individually emitted.
+The last recorded version is stored as a `REG_QWORD` value named `ManifestVersion` under `HKCU\SOFTWARE\Nefarius Software Solutions e.U.\Vicius\ManifestVersions\v1\<stateIdentityHash>-<channelHash>`, where `<channelHash>` is the SHA-256 hash of the active channel name. When no per-channel value exists yet, the updater reads the legacy `HKCU\Software\<manufacturer>\<product>\Vicius\ManifestVersion` value as an initial floor and then tracks each channel independently. If rollback state cannot be read or persisted, the update check fails with exit code `104` (`NV_E_SERVER_RESPONSE`).
 
 !!! note "Only active when `NV_MANIFEST_PUBLIC_KEY` is defined"
     The downgrade check is only executed when manifest signing is enabled. Without a trusted signature, the manifest version field cannot be trusted.
@@ -202,11 +201,20 @@ If the server delivers a manifest whose `manifestVersion` is lower than the last
 
 Passing `--strict-verification` on the command line activates a client-side hardened mode with three effects:
 
-1. **Checksum required** — if the selected release has no `checksum` field, the update is rejected *after download* during the integrity check phase (exit code `116`). The rejection happens post-download, not before.
-2. **Server cannot downgrade security** — the server-provided `signatureVerificationMode`, `signaturePolicy`, `signatureStrategy`, and `signatureConfig` fields in `shared` are ignored. Only the settings already baked into the local configuration or forced by the build take effect.
-3. **Minimum security floor** — if the merged `signatureVerificationMode` is `WhenPresent` or `Disabled`, it is silently upgraded to `Required`; if `signaturePolicy` is `Relaxed`, it is upgraded to `Strict`.
+1. **SHA-256 checksum required** — the selected release must provide a SHA-256 `checksum` field. Missing checksums as well as `MD5` and `SHA1` digests (even if the supplied digest matches) are rejected *after download* during the integrity check phase (exit code `116`); a mismatched SHA-256 digest exits with code `115`.
+2. **Server cannot override verification settings** — remote `signatureVerificationMode`, `signaturePolicy`, `signatureStrategy`, `signatureConfig`, and per-release signature overrides are ignored, even if the manifest is signed. Only values from the local configuration or build defaults apply.
+3. **Minimum security floor** — if the merged `signatureVerificationMode` is `WhenPresent` or `Disabled`, it is silently upgraded to `Required`; if `signaturePolicy` is `Relaxed`, it is upgraded to `Strict`. Strict publisher comparison requires a usable local publisher pin; an empty pin configuration does not satisfy it.
+
+!!! note "Difference from `instance.authority: \"Local\"`"
+    Setting `instance.authority` to `Local` (without `--strict-verification`) prevents a remote manifest from overriding local `shared` settings or per-release signature policies, but it does **not** enforce the `--strict-verification` minimum security floor (`Required` + `Strict` + SHA-256 checksum) on its own — whatever policy is configured locally still governs verification.
 
 See [Command Line Arguments](Command-Line-Arguments.md#-strict-verification) for the full argument reference.
+
+---
+
+## Elevated self-update prerequisites
+
+When self-updating an updater installed in a restricted directory, the elevated self-update bootstrap requires an administrator-protected installation on the Windows system drive, with no reparse points along the installation path. If an installation does not meet these prerequisites, elevated self-update handoff is rejected (rather than exiting with `125`, which applies specifically to [`--install --machine-wide` / `--uninstall --machine-wide`](Command-Line-Arguments.md#-machine-wide)); use the normal installer instead.
 
 ---
 
@@ -218,10 +226,10 @@ ZIP archives and other non-executable payloads cannot carry an Authenticode sign
 
 Code | Description
 ---|---
-`104` | Manifest processing failure — covers manifest Ed25519 verification failure (code `118`) and manifest version rollback (code `119`), which currently surface as this code.
-`116` | All post-download integrity/authenticity failures — covers checksum mismatch (code `115`), invalid or untrusted Authenticode chain, publisher pin mismatch (code `117`), and a missing `checksum` field when `--strict-verification` is active.
-
-!!! note "Granular codes 115, 117, 118, 119 are reserved"
-    These codes are defined in the source but are not yet individually emitted. All post-download failures report `116`; all manifest failures report `104`. See the [full exit code reference](Exit-Codes.md#reserved--not-yet-individually-emitted) for details.
+`115` | Downloaded payload does not match the manifest checksum.
+`116` | Payload signature verification failed under the active policy, or a required SHA-256 `checksum` was missing or used a disallowed algorithm under `--strict-verification`.
+`117` | Verified publisher certificate did not match the configured pin.
+`118` | Manifest Ed25519 signature verification failed when manifest signing is enabled at build time (`NV_MANIFEST_PUBLIC_KEY` defined) — the `.minisig` sidecar was missing, could not be fetched, or had an invalid signature.
+`119` | Manifest rejected by persisted rollback policy (`manifestVersion` downgrade detected).
 
 See [Exit Codes](Exit-Codes.md) for the full list.
