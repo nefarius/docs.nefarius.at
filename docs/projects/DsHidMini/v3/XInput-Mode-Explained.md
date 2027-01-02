@@ -60,11 +60,11 @@ This mode will work best with games launched through Steam after you configured 
 
 ![Steam Menu](images/hWkon6jHKj.png)
 
-Go to `Controller` / `GENERAL CONTROLLER SETTINGS`:
+Go to `Controller`. Older clients, like the one in the screenshots, had a separate `GENERAL CONTROLLER SETTINGS` button here:
 
 ![Steam Settings](images/M2TBRIqhL6.png)
 
-Enable *at least* Xbox Configuration Support **and** Generic Gamepad Configuration Support:
+Enable *at least* `Enable Steam Input for Xbox controllers` **and** `Enable Steam Input for generic controllers` (called Xbox Configuration Support and Generic Gamepad Configuration Support in the older client shown here):
 
 ![Steam Controller Settings](images/VoUdb3Xjqk.png)
 
@@ -78,7 +78,7 @@ Now go to your game's `Properties...`:
 
 ![Road Redemption Example](images/NKd9rKdLq0.png)
 
-In the dialog that appears, go to `CONTROLLER` and set the override to `Enable Steam Input`:
+In the dialog that appears, go to `CONTROLLER` and set the override to `Enable Steam Input`. The `Steam Input status` line on the same page tells you whether it is really on for your pad ([list of the current switches](https://steamvaults.org/blog/steam-controller-double-input-two-mappers#turn-off)):
 
 ![Per-Game Controller Settings](images/7wCVPUB6dL.png)
 
