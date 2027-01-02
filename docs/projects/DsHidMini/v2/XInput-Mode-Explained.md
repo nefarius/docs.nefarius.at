@@ -63,11 +63,11 @@ This mode will work best with games launched through Steam after you configured 
 
 ![Steam Menu](images/hWkon6jHKj.png)
 
-Go to `Controller` / `GENERAL CONTROLLER SETTINGS`:
+Go to `Controller`. Older clients, like the one in the screenshots, had a separate `GENERAL CONTROLLER SETTINGS` button here:
 
 ![Steam Settings](images/M2TBRIqhL6.png)
 
-Enable *at least* Xbox Configuration Support **and** Generic Gamepad Configuration Support:
+Enable *at least* `Enable Steam Input for Xbox controllers` **and** `Enable Steam Input for generic controllers` (called Xbox Configuration Support and Generic Gamepad Configuration Support in the older client shown here):
 
 ![Steam Controller Settings](images/VoUdb3Xjqk.png)
 
